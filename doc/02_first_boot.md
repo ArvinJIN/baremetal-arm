@@ -204,4 +204,100 @@ Note the addition of `-T linkscript.ld` to the linker command, specifying to use
 
 We can now once again run the software in QEMU with `qemu-system-arm -M vexpress-a9 -m 32M -no-reboot -nographic -monitor telnet:127.0.0.1:1234,server,nowait -kernel better-hang.bin` and observe the same results as before, and happily knowing things are now done in a more proper way.
 
+This is object file info
+```bash
+$ arm-none-eabi-objdump -h startup.o
+startup.o:     file format elf32-littlearm
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn
+  0 .text         0000000c  00000000  00000000  00000034  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, CODE
+  1 .data         00000000  00000000  00000000  00000040  2**0
+                  CONTENTS, ALLOC, LOAD, DATA
+  2 .bss          00000000  00000000  00000000  00000040  2**0
+                  ALLOC
+  3 .vector_table 00000020  00000000  00000000  00000040  2**2
+                  CONTENTS, RELOC, READONLY, CODE
+  4 .ARM.attributes 00000012  00000000  00000000  00000060  2**0
+                  CONTENTS, READONLY
+```
+This is the elf file info:
+```bash
+$ arm-none-eabi-objdump -h better-hang.elf
+
+better-hang.elf:     file format elf32-littlearm
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn
+  0 .text         0000002c  00000000  00000000  00010000  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, CODE
+  1 .ARM.attributes 00000012  00000000  00000000  0001002c  2**0
+                  CONTENTS, READONLY
+```
+
+
+使用telnet 连接后查看
+```bash
+(qemu) info registers
+R00=00000000 R01=000008e0 R02=deadbeef R03=00000000
+R04=00000000 R05=00000000 R06=00000000 R07=00000000
+R08=00000000 R09=00000000 R10=00000000 R11=00000000
+R12=00000000 R13=00000000 R14=00000000 R15=60010024
+PSR=400001d3 -Z-- A S svc32
+s00=00000000 s01=00000000 d00=0000000000000000
+s02=00000000 s03=00000000 d01=0000000000000000
+s04=00000000 s05=00000000 d02=0000000000000000
+s06=00000000 s07=00000000 d03=0000000000000000
+s08=00000000 s09=00000000 d04=0000000000000000
+s10=00000000 s11=00000000 d05=0000000000000000
+......
+```
+
+```bash
+(qemu) xp /32w 0x60010000
+0000000060010000: 0xea000006 0xeafffffe 0xeafffffe 0xeafffffe
+0000000060010010: 0xeafffffe 0xeafffffe 0xeafffffe 0xeafffffe
+0000000060010020: 0xe59f2000 0xeafffffe 0xdeadbeef 0x00000000
+0000000060010030: 0x00000000 0x00000000 0x00000000 0x00000000
+0000000060010040: 0x00000000 0x00000000 0x00000000 0x00000000
+0000000060010050: 0x00000000 0x00000000 0x00000000 0x00000000
+0000000060010060: 0x00000000 0x00000000 0x00000000 0x00000000
+0000000060010070: 0x00000000 0x00000000 0x00000000 0x00000000
+```
+
+```bash
+$ arm-none-eabi-objdump -DS better-hang.elf
+
+better-hang.elf:     file format elf32-littlearm
+
+
+Disassembly of section .text:
+
+00000000 <_Reset>:
+   0:	ea000006 	b	20 <Reset_Handler>
+   4:	eafffffe 	b	4 <_Reset+0x4>
+   8:	eafffffe 	b	8 <_Reset+0x8>
+   c:	eafffffe 	b	c <_Reset+0xc>
+  10:	eafffffe 	b	10 <_Reset+0x10>
+  14:	eafffffe 	b	14 <_Reset+0x14>
+  18:	eafffffe 	b	18 <_Reset+0x18>
+  1c:	eafffffe 	b	1c <_Reset+0x1c>
+
+00000020 <Reset_Handler>:
+  20:	e59f2000 	ldr	r2, [pc]	; 28 <str1>
+  24:	eafffffe 	b	24 <Reset_Handler+0x4>
+
+00000028 <str1>:
+  28:	deadbeef 	cdple	14, 10, cr11, cr13, cr15, {7}
+
+Disassembly of section .ARM.attributes:
+
+00000000 <.ARM.attributes>:
+   0:	00001141 	andeq	r1, r0, r1, asr #2
+   4:	61656100 	cmnvs	r5, r0, lsl #2
+   8:	01006962 	tsteq	r0, r2, ror #18
+   c:	00000007 	andeq	r0, r0, r7
+  10:	Address 0x0000000000000010 is out of bounds.
+```
 In the next chapter, we will continue by introducing a bootloader into our experiments.
